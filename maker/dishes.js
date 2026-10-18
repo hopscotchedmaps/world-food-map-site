@@ -1,0 +1,65 @@
+/* Signature dish for every country in maker/countries.js (WORLD_DB).
+   Each entry is [signature dish, optional second dish]. The first one is shown by default;
+   a dish you note in my-food.js ("tried") replaces it on the poster. */
+window.DISHES = {
+  /* ---------- Asia ---------- */
+  "Afghanistan":["Kabuli pulao","Mantu"],"Armenia":["Dolma","Khorovats"],"Azerbaijan":["Plov","Dushbara"],
+  "Bahrain":["Machboos"],"Bangladesh":["Shorshe ilish","Biryani"],"Bhutan":["Ema datshi"],"Brunei":["Ambuyat"],
+  "Cambodia":["Fish amok","Num banh chok"],"China":["Xiaolongbao","Peking duck"],"Cyprus":["Halloumi","Souvla"],
+  "Georgia":["Khachapuri","Khinkali"],"Hong Kong":["Egg tart","Dim sum"],"India":["Curry","Biryani"],
+  "Indonesia":["Satay","Nasi goreng"],"Iran":["Ghormeh sabzi","Tahdig"],"Iraq":["Masgouf"],
+  "Israel":["Hummus","Shakshuka"],"Japan":["Ramen","Sushi"],"Jordan":["Mansaf"],"Kazakhstan":["Beshbarmak"],
+  "Kuwait":["Machboos"],"Kyrgyzstan":["Lagman","Beshbarmak"],"Laos":["Sticky rice","Larb"],"Lebanon":["Falafel","Tabbouleh"],
+  "Macao":["Pork chop bun","Egg tart"],"Malaysia":["Nasi lemak","Laksa"],"Maldives":["Mas huni"],"Mongolia":["Buuz"],
+  "Myanmar":["Mohinga"],"Nepal":["Momo","Dal bhat"],"North Korea":["Naengmyeon"],"Oman":["Shuwa"],
+  "Pakistan":["Nihari","Biryani"],"Palestine":["Musakhan","Knafeh"],"Philippines":["Halo-halo","Adobo"],"Qatar":["Machboos"],
+  "Saudi Arabia":["Kabsa"],"Singapore":["Chili crab","Chicken rice"],"South Korea":["Bibimbap","Kimchi"],
+  "Sri Lanka":["Ceylon tea","Rice & curry"],"Syria":["Kibbeh"],"Taiwan":["Bubble tea","Beef noodle soup"],
+  "Tajikistan":["Qurutob"],"Thailand":["Pad thai","Tom yum"],"Timor-Leste":["Ikan sabuko"],"Turkey":["Kebab","Baklava"],
+  "Turkmenistan":["Dograma"],"United Arab Emirates":["Harees","Luqaimat"],"Uzbekistan":["Plov"],"Vietnam":["Pho","Bánh mì"],
+  "Yemen":["Saltah"],
+  /* ---------- Europe ---------- */
+  "Albania":["Tavë kosi"],"Andorra":["Escudella"],"Austria":["Wiener schnitzel","Sachertorte"],"Belarus":["Draniki"],
+  "Belgium":["Waffles","Moules-frites"],"Bosnia and Herzegovina":["Ćevapi"],"Bulgaria":["Shopska salad","Banitsa"],
+  "Croatia":["Black risotto","Peka"],"Czechia":["Pilsner","Svíčková"],"Denmark":["Smørrebrød"],"Estonia":["Rye bread"],
+  "Finland":["Karelian pie"],"France":["Croissant","Coq au vin"],"Germany":["Pretzel","Bratwurst"],"Greece":["Gyros","Moussaka"],
+  "Hungary":["Goulash","Lángos"],"Iceland":["Skyr","Plokkfiskur"],"Ireland":["Irish stew","Soda bread"],"Italy":["Pizza","Pasta"],
+  "Kosovo":["Flija"],"Latvia":["Grey peas & bacon"],"Liechtenstein":["Käsknöpfle"],"Lithuania":["Cepelinai"],
+  "Luxembourg":["Judd mat Gaardebounen"],"Malta":["Pastizzi"],"Moldova":["Mămăligă"],"Monaco":["Barbagiuan"],
+  "Montenegro":["Njeguški pršut"],"Netherlands":["Stroopwafel","Bitterballen"],"North Macedonia":["Tavče gravče"],
+  "Norway":["Fårikål","Brunost"],"Poland":["Pierogi"],"Portugal":["Pastel de nata","Bacalhau"],"Romania":["Sarmale"],
+  "Russia":["Pelmeni","Blini"],"San Marino":["Torta Tre Monti"],"Serbia":["Pljeskavica"],"Slovakia":["Bryndzové halušky"],
+  "Slovenia":["Potica"],"Spain":["Paella","Tapas"],"Sweden":["Meatballs","Kanelbulle"],"Switzerland":["Fondue","Rösti"],
+  "Ukraine":["Borscht","Varenyky"],"United Kingdom":["Fish & chips","Sunday roast"],"Vatican City":["Cacio e pepe"],
+  /* ---------- Africa ---------- */
+  "Algeria":["Couscous"],"Angola":["Moamba de galinha"],"Benin":["Amiwo"],"Botswana":["Seswaa"],"Burkina Faso":["Tô"],
+  "Burundi":["Ibiharage"],"Cabo Verde":["Cachupa"],"Cameroon":["Ndolé"],"Central African Republic":["Cassava gozo"],
+  "Chad":["Boule"],"Comoros":["Vanilla lobster"],"Congo":["Saka-saka"],"DR Congo":["Moambe chicken"],"Côte d'Ivoire":["Attiéké"],
+  "Djibouti":["Skoudehkaris"],"Egypt":["Koshari","Ful medames"],"Equatorial Guinea":["Pepesup"],"Eritrea":["Zigni"],
+  "Eswatini":["Sishwala"],"Ethiopia":["Injera","Doro wat"],"Gabon":["Poulet nyembwe"],"Gambia":["Domoda"],
+  "Ghana":["Fufu","Jollof rice"],"Guinea":["Poulet yassa"],"Guinea-Bissau":["Caldo de mancarra"],"Kenya":["Nyama choma","Ugali"],
+  "Lesotho":["Papa"],"Liberia":["Palm butter soup"],"Libya":["Bazeen"],"Madagascar":["Romazava"],"Malawi":["Nsima"],
+  "Mali":["Tiguadège na"],"Mauritania":["Méchoui"],"Mauritius":["Dholl puri"],"Morocco":["Tagine","Couscous"],
+  "Mozambique":["Peri-peri prawns"],"Namibia":["Kapana"],"Niger":["Dambou"],"Nigeria":["Jollof rice","Suya"],"Rwanda":["Isombe"],
+  "São Tomé and Príncipe":["Calulu"],"Senegal":["Thieboudienne"],"Seychelles":["Octopus curry"],"Sierra Leone":["Cassava leaf stew"],
+  "Somalia":["Bariis iskukaris"],"South Africa":["Bobotie","Braai"],"South Sudan":["Kisra"],"Sudan":["Ful medames"],
+  "Tanzania":["Pilau","Zanzibar pizza"],"Togo":["Fufu"],"Tunisia":["Brik","Lablabi"],"Uganda":["Rolex"],"Zambia":["Nshima"],
+  "Zimbabwe":["Sadza"],
+  /* ---------- North America ---------- */
+  "Antigua and Barbuda":["Fungie & pepperpot"],"Bahamas":["Conch fritters"],"Barbados":["Cou-cou & flying fish"],
+  "Belize":["Rice & beans"],"Canada":["Poutine","Maple syrup"],"Costa Rica":["Gallo pinto"],"Cuba":["Ropa vieja","Cubano"],
+  "Dominica":["Callaloo soup"],"Dominican Republic":["Mangú"],"El Salvador":["Pupusas"],"Greenland":["Suaasat"],
+  "Grenada":["Oil down"],"Guatemala":["Pepián"],"Haiti":["Griot"],"Honduras":["Baleadas"],"Jamaica":["Jerk chicken","Ackee & saltfish"],
+  "Mexico":["Tacos","Mole"],"Nicaragua":["Nacatamal"],"Panama":["Sancocho"],"Puerto Rico":["Mofongo"],
+  "Saint Kitts and Nevis":["Goat water"],"Saint Lucia":["Green fig & saltfish"],"Saint Vincent and the Grenadines":["Breadfruit & jackfish"],
+  "Trinidad and Tobago":["Doubles"],"United States":["Burger","BBQ"],
+  /* ---------- South America ---------- */
+  "Argentina":["Mate","Asado"],"Bolivia":["Salteñas"],"Brazil":["Feijoada","Pão de queijo"],"Chile":["Pastel de choclo"],
+  "Colombia":["Arepas","Bandeja paisa"],"Ecuador":["Encebollado"],"Guyana":["Pepperpot"],"Paraguay":["Sopa paraguaya","Chipa"],
+  "Peru":["Ceviche","Lomo saltado"],"Suriname":["Pom"],"Uruguay":["Chivito"],"Venezuela":["Pabellón criollo","Arepas"],
+  /* ---------- Oceania ---------- */
+  "Australia":["Meat pie","Pavlova"],"Fiji":["Kokoda"],"Kiribati":["Coconut crab"],"Marshall Islands":["Breadfruit"],
+  "Micronesia":["Pounded taro"],"Nauru":["Coconut fish"],"New Zealand":["Hāngī","Pavlova"],"Palau":["Ulkoy"],
+  "Papua New Guinea":["Mumu"],"Samoa":["Palusami"],"Solomon Islands":["Cassava pudding"],"Tonga":["ʻOta ʻika"],
+  "Tuvalu":["Pulaka"],"Vanuatu":["Lap lap"]
+};

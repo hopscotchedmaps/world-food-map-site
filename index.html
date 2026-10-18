@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Make Your World Food Map</title>
+<meta name="description" content="Tap the cuisines you've tried and download an editorial 1080×1920 Instagram Story. No coding needed.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f3efe8;--card:#fffdf9;--ink:#1f1a17;--muted:#7a6e64;--line:#ddd3c6;--accent:#2f8f8a;--amber:#c2502f;--amber-text:#a3401f;
+ --Asia:#c4553d;--Europe:#2b4c8c;--Africa:#d08a2c;--North-America:#2f8f8a;--South-America:#6b85c9;--Oceania:#9a6aa8;
+ --disp:"Bricolage Grotesque",system-ui,sans-serif;--serif:"Instrument Serif",Georgia,serif;--mono:"Geist Mono",ui-monospace,monospace}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Geist",system-ui,sans-serif;background-image:radial-gradient(var(--line) 1px,transparent 1.2px);background-size:28px 28px}
+.wrap{max-width:1180px;margin:0 auto;padding:32px 16px 120px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:28px;align-items:start}
+header{grid-column:1/-1}
+.eyebrow{font:500 13px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+h1{font:400 clamp(48px,8vw,96px)/.92 var(--serif);margin:0 0 12px;letter-spacing:-.02em}
+h1 span{color:var(--amber);font-style:italic}
+.sub{color:var(--muted);margin:0;font-size:17px;max-width:70ch}
+.q{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:14px}
+.q h2{font:700 24px/1.15 var(--disp);letter-spacing:-.02em;margin:0 0 6px;display:flex;gap:12px;align-items:center}
+.n{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--ink);color:#fff;font:600 14px var(--mono);flex:none}
+.hint{color:var(--muted);font-size:14px;margin:0 0 14px 42px}
+.body{margin-left:42px}
+@media(max-width:600px){.hint,.body{margin-left:0}}
+input[type=text]{width:100%;font:inherit;padding:11px 13px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);outline:none}
+input[type=text]:focus{border-color:var(--accent)}
+.pills{display:flex;flex-wrap:wrap;gap:7px}
+.pill{font:500 15px "Geist",sans-serif;border:1.5px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:8px 13px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:40px}
+.pill:hover{border-color:#b8aa98}
+.pill[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.pill:focus-visible,.design:focus-visible,.btn:focus-visible,.stk:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.region{margin-bottom:14px}
+.region-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.region-h b{font:600 15px "Geist";display:flex;align-items:center;gap:8px}
+.region-h b i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.link{background:none;border:0;color:var(--accent);font:500 14px "Geist";cursor:pointer;padding:4px}
+.count{font-weight:700;color:var(--amber-text);font-family:var(--mono)}
+.dishes{display:grid;gap:8px}
+.dish{display:grid;grid-template-columns:minmax(110px,180px) 1fr;gap:10px;align-items:center}
+.dish label{font:600 15px "Geist";display:flex;align-items:center;gap:8px;min-width:0}
+.dish label i{width:10px;height:10px;border-radius:3px;flex:none}
+.dish label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dish input{padding:9px 12px;font-family:var(--serif);font-size:19px}
+.dish input::placeholder{color:#b3a596;font-style:italic}
+@media(max-width:480px){.dish{grid-template-columns:1fr}}
+.stk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.stk{position:relative;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:6px 4px 4px;cursor:pointer;text-align:center;font:500 11px "Geist",sans-serif;color:var(--ink)}
+.stk svg{width:58px;height:58px;display:block;margin:0 auto 2px;filter:drop-shadow(0 2px 2px rgba(31,26,23,.18))}
+.stk[aria-pressed=false]{opacity:.38;background:#f6f2ec}
+.stk[aria-pressed=true]{border-color:var(--amber)}
+.stk b{position:absolute;top:4px;left:4px;font:700 10px var(--mono);background:var(--amber);color:#fff;border-radius:4px;padding:1px 4px}
+.stk b.out{background:#b3a596}
+.row{display:flex;gap:8px}
+.btn{font:700 16px "Geist";border:0;border-radius:8px;padding:12px 18px;cursor:pointer;background:var(--ink);color:#fff}
+.btn.big{width:100%;padding:16px;font:700 21px/1 var(--disp);letter-spacing:-.01em}
+.btn.big:hover{background:var(--amber)}
+.btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.btn:disabled{opacity:.6;cursor:default}
+.designs{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px}
+.design{border:2px solid transparent;border-radius:10px;padding:4px;background:none;cursor:pointer;text-align:center;font:500 13px "Geist";color:var(--ink)}
+.design img{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:6px;display:block;margin-bottom:6px;box-shadow:0 3px 10px rgba(31,26,23,.12)}
+.design[aria-pressed=true]{border-color:var(--amber)}
+.badge{display:table;margin:3px auto 0;font:600 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#fff;background:var(--ink);border-radius:4px;padding:2px 6px}
+.badge.pro{background:var(--accent)}
+aside{position:sticky;top:20px}
+.frame{width:360px;height:640px;border-radius:14px;overflow:hidden;background:#e6ded3;box-shadow:0 14px 34px rgba(31,26,23,.18);position:relative;margin:0 auto}
+.frame iframe{width:1080px;height:1920px;border:0;transform:scale(.3333);transform-origin:0 0;position:absolute;left:0;top:0}
+.loading{position:absolute;inset:0;display:grid;place-items:center;background:rgba(243,239,232,.6);font:600 14px var(--mono);color:var(--muted);transition:opacity .2s}
+.loading.off{opacity:0;pointer-events:none}
+.actions{margin-top:16px;display:grid;gap:10px}
+.small{font:500 12px var(--mono);letter-spacing:.06em;color:var(--muted);text-align:center;margin:4px 0 0}
+.status{min-height:20px;font-size:14px;text-align:center;color:var(--amber-text)}
+.mobilebar{display:none}
+@media(max-width:980px){
+ .wrap{grid-template-columns:1fr}
+ aside{position:static}
+ .mobilebar{display:block;position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(243,239,232,.94);backdrop-filter:blur(10px);border-top:1px solid var(--line);z-index:5}
+}
+@media(max-width:420px){.frame{width:min(360px,calc(100vw - 32px));height:calc(min(360px,calc(100vw - 32px))*16/9)}.frame iframe{transform:scale(calc(min(360px,calc(100vw - 32px))/1080px))}}
+footer{grid-column:1/-1;color:var(--muted);font:500 13px var(--mono);text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+  <p class="eyebrow">Food log · Instagram Story maker</p>
+  <h1>Make your world <span>food map</span></h1>
+  <p class="sub">Tap the cuisines you've tried, note a dish if you like, and download a ready-to-post Instagram Story (1080 × 1920). No coding needed.</p>
+ </header>
+
+ <main>
+  <section class="q">
+   <h2><span class="n">1</span>Which cuisines have you tried?</h2>
+   <p class="hint">Tap a country to add its cuisine. The first ones you tap become your top dishes. <span class="count" id="ctyCount">0</span> of 195 selected.</p>
+   <div class="body">
+    <input type="text" id="ctySearch" placeholder="Search countries or dishes… (e.g. Japan, pho)" aria-label="Search countries or dishes" style="margin-bottom:14px">
+    <div id="continents"></div>
+    <button class="link" id="clearCty" type="button">Clear all</button>
+   </div>
+  </section>
+
+  <section class="q">
+   <h2><span class="n">2</span>What did you have? <span style="color:var(--muted);font-weight:400;font-size:15px">(optional)</span></h2>
+   <p class="hint">Each country shows its signature dish. Type the dish you actually had to use that instead.</p>
+   <div class="body"><div class="dishes" id="dishes"></div><p class="hint" id="noCty" style="margin:0">Pick some cuisines above first.</p></div>
+  </section>
+
+  <section class="q">
+   <h2><span class="n">3</span>Pick a headline</h2>
+   <p class="hint">Or write your own.</p>
+   <div class="body">
+    <div class="pills" id="titlePills"></div>
+    <input type="text" id="titleCustom" placeholder="Custom headline (max 26 characters)" maxlength="26" style="margin-top:12px;display:none" aria-label="Custom headline">
+   </div>
+  </section>
+
+  <section class="q">
+   <h2><span class="n">4</span>Since when?</h2>
+   <p class="hint">Shown in small text on most designs.</p>
+   <div class="body">
+    <div class="pills" id="sincePills"></div>
+    <input type="text" id="sinceYear" placeholder="Year, e.g. 2019" inputmode="numeric" maxlength="4" style="margin-top:12px;display:none;max-width:200px" aria-label="Year">
+   </div>
+  </section>
+
+  <section class="q">
+   <h2><span class="n">5</span>Your name <span style="color:var(--muted);font-weight:400;font-size:15px">(optional)</span></h2>
+   <p class="hint">Appears as the diner, author or doctor on some designs.</p>
+   <div class="body"><input type="text" id="name" placeholder="Me" maxlength="18" aria-label="Your name"></div>
+  </section>
+
+  <section class="q">
+   <h2><span class="n">6</span>Choose a design</h2>
+   <p class="hint">The preview updates instantly. Designs tagged <b>Pro</b> are made for your profession.</p>
+   <div class="body"><div class="designs" id="designs"></div>
+    <p class="hint" style="margin:18px 0 8px">Food stickers</p><div class="pills" id="stkPills"></div>
+    <div id="stkWrap"><p class="hint" id="stkHint" style="margin:16px 0 8px"></p><div class="stk-grid" id="stkGrid"></div>
+    <div class="row" style="margin-top:8px"><button class="link" id="stkAll" type="button">Select all</button><button class="link" id="stkNone" type="button">Clear</button></div></div></div>
+  </section>
+ </main>
+
+ <aside id="preview">
+  <div class="frame"><iframe id="pv" title="Story preview" loading="eager"></iframe><div class="loading" id="loading">Plating your map…</div></div>
+  <div class="actions">
+   <button class="btn big" id="download" type="button">Download my Story ⬇</button>
+   <div class="status" id="status" role="status"></div>
+   <button class="btn ghost" id="share" type="button">Copy link to my answers</button>
+   <p class="small">PNG · 1080 × 1920 px · fits Instagram Stories exactly</p>
+  </div>
+ </aside>
+
+ <footer>World Food Map · open source · nothing you enter leaves your browser</footer>
+</div>
+<div class="mobilebar"><button class="btn big" id="toPreview" type="button">See preview &amp; download ↓</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script><script src="maker/countries.js"></script><script src="maker/dishes.js"></script><script src="generator/food-stickers.js"></script>
+<script>
+const WDB=window.WORLD_DB||{},DISHES=window.DISHES||{};
+const TITLES=["Cuisines I've Tried","My World Food Map","Around the World in Plates","Eat the World","Taste Passport"];
+const SINCE=[["one plate at a time","2026","One plate at a time"],["so far","so far","So far"],["year","","Since a year…"]];
+const DESIGNS=[[8,"Sticker Bomb","Top pick"],[9,"Sticker Bomb Night","New"],[1,"Food Atlas",""],[2,"Food Atlas Night",""],[3,"Food Wrapped",""],[4,"The Taste Issue","Stylist"],[5,"Dietary Study","Physician"],[6,"Tasting Portfolio","CEO"],[7,"Nutrition Chart","Doctor"]];
+const PRO=new Set(["Stylist","Physician","CEO","Doctor"]);
+const SPOTS={8:31,9:31,1:5,2:5,3:4,4:3,5:2,6:4,7:4};
+const contVar=k=>`var(--${k.replace(/ /g,"-")})`;
+const contOf=c=>Object.keys(WDB).find(k=>WDB[k].some(a=>a[0]===c));
+const sig=c=>(DISHES[c]||["—"])[0];
+const S={countries:[],tried:{},title:TITLES[0],titleCustom:"",since:0,year:"",name:"",design:8,stickers:"around",stkOff:[]};
+try{const h=new URLSearchParams(location.hash.slice(1)).get("a");const saved=h?JSON.parse(decodeURIComponent(escape(atob(h)))):JSON.parse(localStorage.getItem("worldfood")||"null");
+ if(saved)Object.assign(S,saved);else S.countries=["Japan","Italy","Mexico","Thailand","France","India"];}catch(e){}
+
+const $=id=>document.getElementById(id);
+const el=(tag,attrs={},html="")=>{const e=document.createElement(tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(html)e.innerHTML=html;return e;};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const has=c=>S.countries.includes(c);
+function toggle(c,on){if(on===undefined)on=!has(c);if(on&&!has(c))S.countries.push(c);if(!on)S.countries=S.countries.filter(x=>x!==c);}
+
+/* ---- Q1 cuisines ---- */
+function drawCountries(){const box=$("continents");box.innerHTML="";const q=$("ctySearch").value.trim().toLowerCase();
+ Object.entries(WDB).forEach(([k,list])=>{const names=list.map(a=>a[0]);const shown=names.filter(s=>!q||s.toLowerCase().includes(q)||(DISHES[s]||[]).some(d=>d.toLowerCase().includes(q)));if(!shown.length)return;
+  const sec=el("div",{class:"region"});const n=names.filter(has).length;
+  sec.innerHTML=`<div class="region-h"><b><i style="background:${contVar(k)}"></i>${esc(k)} <span style="color:var(--muted);font-weight:500">${n}/${names.length}</span></b><button class="link" type="button" data-allc="${esc(k)}">${n===names.length?"Clear":"Select all"}</button></div>`;
+  const pills=el("div",{class:"pills"});shown.forEach(s=>{const on=has(s),b=el("button",{class:"pill",type:"button","aria-pressed":on,"data-cty":s,title:sig(s)},esc(s));if(on)b.style.background=contVar(k),b.style.borderColor=contVar(k);pills.appendChild(b);});
+  sec.appendChild(pills);box.appendChild(sec);});
+ $("ctyCount").textContent=S.countries.length;}
+$("continents").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.cty)toggle(b.dataset.cty);
+ else if(b.dataset.allc){const L=(WDB[b.dataset.allc]||[]).map(a=>a[0]);const all=L.every(has);L.forEach(s=>toggle(s,!all));}
+ drawCountries();drawDishes();update();});
+$("ctySearch").addEventListener("input",drawCountries);
+$("clearCty").onclick=()=>{S.countries=[];drawCountries();drawDishes();update();};
+
+/* ---- Q2 dishes ---- */
+function drawDishes(){const box=$("dishes");box.innerHTML="";$("noCty").style.display=S.countries.length?"none":"block";
+ S.countries.forEach(c=>{const r=el("div",{class:"dish"});const id="d-"+c.replace(/\W/g,"");
+  r.innerHTML=`<label for="${id}"><i style="background:${contVar(contOf(c)||"Asia")}"></i><span>${esc(c)}</span></label><input type="text" id="${id}" data-c="${esc(c)}" maxlength="24" placeholder="${esc(sig(c))}" value="${esc(S.tried[c]||"")}">`;box.appendChild(r);});}
+$("dishes").addEventListener("input",e=>{const c=e.target.dataset.c;if(!c)return;const v=e.target.value.trim();if(v)S.tried[c]=v;else delete S.tried[c];update();});
+
+/* ---- Q3 title ---- */
+function drawTitles(){const p=$("titlePills");p.innerHTML="";[...TITLES,"Custom…"].forEach(t=>{const on=t==="Custom…"?S.title==="__custom":S.title===t;p.appendChild(el("button",{class:"pill",type:"button","aria-pressed":on,"data-t":t},esc(t)));});
+ $("titleCustom").style.display=S.title==="__custom"?"block":"none";$("titleCustom").value=S.titleCustom;}
+$("titlePills").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.title=b.dataset.t==="Custom…"?"__custom":b.dataset.t;drawTitles();if(S.title==="__custom")$("titleCustom").focus();update();});
+$("titleCustom").addEventListener("input",e=>{S.titleCustom=e.target.value;update();});
+
+/* ---- Q4 since ---- */
+function drawSince(){const p=$("sincePills");p.innerHTML="";SINCE.forEach((s,i)=>p.appendChild(el("button",{class:"pill",type:"button","aria-pressed":S.since===i,"data-i":i},esc(s[2]))));
+ $("sinceYear").style.display=S.since===2?"block":"none";$("sinceYear").value=S.year;}
+$("sincePills").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.since=+b.dataset.i;drawSince();if(S.since===2)$("sinceYear").focus();update();});
+$("sinceYear").addEventListener("input",e=>{S.year=e.target.value.replace(/\D/g,"");update();});
+
+/* ---- Q5 name ---- */
+$("name").value=S.name;$("name").addEventListener("input",e=>{S.name=e.target.value;update();});
+
+/* ---- Q6 designs + stickers ---- */
+function drawDesigns(){const g=$("designs");g.innerHTML="";DESIGNS.forEach(([v,n,tag])=>g.appendChild(el("button",{class:"design",type:"button","aria-pressed":S.design===v,"data-v":v},
+ `<img src="maker/thumbs/${v}.jpg" alt="${esc(n)} design">${esc(n)}${tag?`<span class="badge${PRO.has(tag)?" pro":""}">${PRO.has(tag)?"Pro · ":""}${esc(tag)}</span>`:""}`)));drawStk();}
+$("designs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.design=+b.dataset.v;drawDesigns();update();});
+const STK=[["around","Around the map"],["off","Off"]];
+function drawStk(){const p=$("stkPills");p.innerHTML="";STK.forEach(([v,l])=>p.appendChild(el("button",{class:"pill",type:"button","aria-pressed":(S.stickers||"around")===v,"data-k":v},l)));}
+$("stkPills").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.stickers=b.dataset.k;drawStk();update();});
+function stickerOrder(){const have=new Set(window.FOOD_STICKERS||[]);return [...S.countries.filter(c=>have.has(c)),...S.countries.filter(c=>!have.has(c))];}
+function stickerPick(){const off=new Set(S.stkOff||[]);return stickerOrder().filter(c=>!off.has(c));}
+function drawStickerGrid(){const wrap=$("stkWrap");const show=(S.stickers||"around")!=="off";wrap.hidden=!show;if(!show)return;
+ const g=$("stkGrid");g.innerHTML="";const ord=stickerOrder(),pick=stickerPick(),spots=SPOTS[S.design]||0;
+ $("stkHint").innerHTML=!ord.length?"Pick some cuisines to get stickers.":`Tap to choose which stickers go on your Story. <b>${pick.length}</b> of ${ord.length} picked · this design shows ${spots>30?"up to <b>31</b>, big, under and around the map":`the first <b>${spots}</b> around the map`}. Countries without a drawn dish get a plate sticker.`;
+ ord.forEach(c=>{const i=pick.indexOf(c),on=i>=0,b=el("button",{class:"stk",type:"button","aria-pressed":on,"data-s":c,title:c});
+  const sv=d3.select(b).append("svg").attr("viewBox","-60 -60 120 120");if(window.drawSticker)drawSticker(sv,"c:"+c,0,0,1,0,null);
+  b.appendChild(document.createTextNode(c));if(on)b.appendChild(el("b",{class:i>=spots?"out":""},String(i+1)));g.appendChild(b);});}
+$("stkGrid").addEventListener("click",e=>{const b=e.target.closest(".stk");if(!b)return;const s=b.dataset.s,off=new Set(S.stkOff||[]);off.has(s)?off.delete(s):off.add(s);S.stkOff=[...off];drawStickerGrid();update();});
+$("stkAll").onclick=()=>{S.stkOff=[];drawStickerGrid();update();};
+$("stkNone").onclick=()=>{S.stkOff=stickerOrder();drawStickerGrid();update();};
+
+/* ---- build config + preview ---- */
+function config(){const yr=S.year&&S.year.length===4?S.year:"20XX";const since=S.since===2?[`since ${yr}`,`since ${yr}`]:SINCE[S.since].slice(0,2);
+ const tried={};S.countries.forEach(c=>{if(S.tried[c])tried[c]=S.tried[c];});
+ return {name:S.name.trim()||"Me",title:(S.title==="__custom"?S.titleCustom.trim():S.title)||TITLES[0],since:since[0],sinceShort:since[1],
+  countries:S.countries.slice(),tried,stickers:S.stickers||"around",stickerPick:stickerPick()};}
+const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+let tmr=null;
+function update(){try{drawStickerGrid();}catch(e){}try{localStorage.setItem("worldfood",JSON.stringify(S));}catch(e){}
+ clearTimeout(tmr);tmr=setTimeout(()=>{$("loading").classList.remove("off");$("pv").src=`generator/index.html?r=${Date.now()}#v=${S.design}&cfg=${encodeURIComponent(enc(config()))}`;},350);}
+window.addEventListener("message",e=>{if(e.data&&e.data.type==="drawn")$("loading").classList.add("off");});
+
+/* ---- download ---- */
+let reqId=0;
+$("download").onclick=()=>{if(!S.countries.length){$("status").textContent="Pick at least one cuisine first.";return;}
+ const btn=$("download");btn.disabled=true;btn.textContent="Creating your PNG…";$("status").textContent="";const id=++reqId;
+ const done=msg=>{btn.disabled=false;btn.textContent="Download my Story ⬇";$("status").textContent=msg||"";};
+ const onMsg=e=>{if(!e.data||e.data.type!=="png"||e.data.id!==id)return;window.removeEventListener("message",onMsg);
+  if(e.data.error){done("Sorry, that didn't work. Try Chrome or Safari, or screenshot the preview.");return;}
+  fetch(e.data.url).then(r=>r.blob()).then(async blob=>{const file=new File([blob],"my-world-food-map.png",{type:"image/png"});
+   if(navigator.canShare&&navigator.canShare({files:[file]})&&/iPhone|iPad|Android/i.test(navigator.userAgent)){try{await navigator.share({files:[file],title:"My World Food Map"});done("Saved! Share it to your Story.");return;}catch(err){}}
+   const a=el("a",{href:URL.createObjectURL(blob),download:"my-world-food-map.png"});document.body.appendChild(a);a.click();a.remove();done("Downloaded ✓ 1080 × 1920 PNG");});};
+ window.addEventListener("message",onMsg);$("pv").contentWindow.postMessage({type:"export",id},"*");
+ setTimeout(()=>{if(btn.disabled)done("Still working… if nothing happens, refresh and try again.");},20000);};
+
+$("share").onclick=async()=>{const url=location.href.split("#")[0]+"#a="+enc(S);
+ try{await navigator.clipboard.writeText(url);$("status").textContent="Link copied. Anyone can open your exact Story.";}catch(e){prompt("Copy this link:",url);}};
+$("toPreview").onclick=()=>$("preview").scrollIntoView({behavior:"smooth"});
+if("IntersectionObserver" in window)new IntersectionObserver(es=>{document.querySelector(".mobilebar").style.display=es[0].isIntersecting?"none":"";}).observe($("preview"));
+if(!DESIGNS.some(d=>d[0]===S.design))S.design=8;
+drawCountries();drawDishes();drawTitles();drawSince();drawDesigns();update();
+</script>
+</body>
+</html>

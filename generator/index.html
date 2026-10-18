@@ -1,0 +1,354 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>World Food Map</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;0,6..96,700;1,6..96,500&display=block" rel="stylesheet">
+<style>html,body{margin:0;width:1080px;height:1920px;overflow:hidden}svg{display:block}</style>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script><script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="data/world-countries.js"></script><script src="../maker/countries.js"></script><script src="../maker/dishes.js"></script><script src="food-stickers.js"></script>
+<script src="../my-food.js"></script>
+</head><body>
+<svg id="s" width="1080" height="1920" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg"></svg>
+<script>
+const WORLD=window.WORLD_COUNTRIES;
+const V=+(location.hash.match(/[#&]v=(\d+)/)||[0,1])[1];
+const CONFIG=Object.assign({name:"Me",title:"Cuisines I've Tried",since:"one plate at a time",sinceShort:"2026",countries:[],tried:{},stickers:"around"},window.CONFIG||{});
+/* settings passed from the maker page (#cfg=base64 JSON) override my-food.js */
+try{const mc=location.hash.match(/[#&]cfg=([^&]+)/);if(mc)Object.assign(CONFIG,JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(mc[1]))))));}catch(e){console.warn("bad cfg",e);}
+const svg=d3.select("#s"),defs=svg.append("defs");
+let uid=0;
+const DISP="Bricolage Grotesque",SANS="Geist",MONO="Geist Mono",SERIF="Instrument Serif",BODONI="Bodoni Moda";
+
+/* ---------- drawing helpers (from project 16) ---------- */
+function T(g,x,y,s,o={}){const t=g.append("text").attr("x",x).attr("y",y).attr("font-family",o.f||SANS).attr("font-size",o.s||24).attr("font-weight",o.w||400).attr("fill",o.c||"#222").attr("text-anchor",o.a||"start");
+ if(o.ls)t.attr("letter-spacing",o.ls); if(o.i)t.attr("font-style","italic"); if(o.st)t.attr("stroke",o.st).attr("stroke-width",o.sw||4).attr("paint-order","stroke").attr("stroke-linejoin","round"); if(o.op!=null)t.attr("opacity",o.op); return t.text(s);}
+function bg(c){svg.append("rect").attr("width",1080).attr("height",1920).attr("fill",c);}
+function lg(stops,x2=1,y2=0,user){const id="g"+(uid++);const g=defs.append("linearGradient").attr("id",id).attr("x1",0).attr("y1",0).attr("x2",x2).attr("y2",y2);if(user)g.attr("gradientUnits","userSpaceOnUse").attr("x1",user[0]).attr("y1",user[1]).attr("x2",user[2]).attr("y2",user[3]);stops.forEach((c,i)=>g.append("stop").attr("offset",(i/(stops.length-1)*100)+"%").attr("stop-color",c));return `url(#${id})`;}
+function shadow(dx,dy,sd,c,op){const id="f"+(uid++);defs.append("filter").attr("id",id).attr("x","-30%").attr("y","-30%").attr("width","160%").attr("height","160%").append("feDropShadow").attr("dx",dx).attr("dy",dy).attr("stdDeviation",sd).attr("flood-color",c).attr("flood-opacity",op);return `url(#${id})`;}
+function rnd(seed){let s=seed;return()=>{s=(s*16807)%2147483647;return (s-1)/2147483646;};}
+function stickerFilter(r=5){const id="stk"+(uid++);const f=defs.append("filter").attr("id",id).attr("x","-40%").attr("y","-40%").attr("width","180%").attr("height","180%");
+ f.append("feMorphology").attr("in","SourceAlpha").attr("operator","dilate").attr("radius",r).attr("result","d");
+ f.append("feFlood").attr("flood-color","#fff").attr("result","wf");f.append("feComposite").attr("in","wf").attr("in2","d").attr("operator","in").attr("result","w");
+ f.append("feGaussianBlur").attr("in","d").attr("stdDeviation",3).attr("result","b");f.append("feOffset").attr("in","b").attr("dy",3).attr("result","bo");
+ f.append("feFlood").attr("flood-color","#3b2f2a").attr("flood-opacity",.26).attr("result","sf");f.append("feComposite").attr("in","sf").attr("in2","bo").attr("operator","in").attr("result","s");
+ const m=f.append("feMerge");["s","w","SourceGraphic"].forEach(k=>m.append("feMergeNode").attr("in",k));return `url(#${id})`;}
+function noise(op,freq=.8,color=[0,0,0]){const id="n"+(uid++);const f=defs.append("filter").attr("id",id).attr("x",0).attr("y",0).attr("width","100%").attr("height","100%");
+ f.append("feTurbulence").attr("type","fractalNoise").attr("baseFrequency",freq).attr("numOctaves",3).attr("seed",7);
+ f.append("feColorMatrix").attr("values",`0 0 0 0 ${color[0]} 0 0 0 0 ${color[1]} 0 0 0 0 ${color[2]} 0 0 0 ${op} 0`);
+ svg.append("rect").attr("width",1080).attr("height",1920).attr("filter",`url(#${id})`);}
+function fitT(sel,maxW,s){const w=sel.node().getComputedTextLength();if(w>maxW)sel.attr("font-size",s*maxW/w);return sel;}
+function splitTitle(s){const w=s.split(" ");if(w.length<2)return [s,""];let best=1,bd=1e9;for(let i=1;i<w.length;i++){const d=Math.abs(w.slice(0,i).join(" ").length-w.slice(i).join(" ").length);if(d<bd){bd=d;best=i;}}return [w.slice(0,best).join(" "),w.slice(best).join(" ")];}
+function wrapT(g,x,y,txt,maxW,o,lh){let t=T(g,x,y,"",o),line="",yy=y;
+ for(const w of String(txt).split(" ")){const test=line?line+" "+w:w;t.text(test);if(t.node().getComputedTextLength()>maxW&&line){t.text(line);yy+=lh;t=T(g,x,yy,w,o);line=w;}else line=test;}
+ t.text(line);return yy;}
+function dotBg(c1,c2){bg(c1);const id="dg"+(uid++);const dp=defs.append("pattern").attr("id",id).attr("width",28).attr("height",28).attr("patternUnits","userSpaceOnUse");dp.append("circle").attr("cx",14).attr("cy",14).attr("r",1.3).attr("fill",c2);svg.append("rect").attr("width",1080).attr("height",1920).attr("fill",`url(#${id})`).attr("opacity",.8);}
+function aura(P){bg(P.base);const id="au"+(uid++);const f=defs.append("filter").attr("id",id).attr("x","-50%").attr("y","-50%").attr("width","200%").attr("height","200%");f.append("feGaussianBlur").attr("stdDeviation",110);
+ const g=svg.append("g").attr("filter",`url(#${id})`);P.blobs.forEach(([x,y,r,c])=>g.append("circle").attr("cx",x).attr("cy",y).attr("r",r).attr("fill",c).attr("opacity",.85));
+ noise(.09,.9,[.3,.2,.3]);}
+function shields(y,B){const meas=svg.append("text").attr("font-family",MONO).attr("font-size",16).attr("font-weight",600).attr("opacity",0);
+ const ws=B.map(([k,v])=>{meas.text(k);const a1=meas.node().getComputedTextLength()+20;meas.text(v);return [a1,meas.node().getComputedTextLength()+20];});meas.remove();
+ let bx=540-(ws.reduce((s,[a1,a2])=>s+a1+a2+10,0)-10)/2;
+ B.forEach(([k,v,c],i)=>{const [w1,w2]=ws[i];svg.append("rect").attr("x",bx).attr("y",y).attr("width",w1+w2).attr("height",32).attr("rx",6).attr("fill","#3a2f2b");
+  svg.append("path").attr("d",`M${bx+w1},${y} h${w2-6} a6,6 0 0 1 6,6 v20 a6,6 0 0 1 -6,6 h${-(w2-6)}Z`).attr("fill",c);
+  T(svg,bx+10,y+22,k,{f:MONO,w:600,s:16,c:"#fff"});T(svg,bx+w1+10,y+22,v,{f:MONO,w:600,s:16,c:"#fff"});bx+=w1+w2+10;});}
+function edTop(P,eyebrow,num,l1,l2,sub){
+ const ey=T(svg,72,150,eyebrow,{f:MONO,w:500,s:15,ls:3,c:P.muted});const ew=ey.node().getComputedTextLength();
+ svg.append("line").attr("x1",72+ew+18).attr("x2",1008).attr("y1",145).attr("y2",145).attr("stroke",P.line).attr("stroke-width",1.2);
+ const hn=T(svg,62,318,String(num),{f:SERIF,w:400,s:200,ls:-4,c:P.amber});const nw=hn.node().getComputedTextLength();
+ const tx=62+nw+34,tw=1008-tx;
+ if(l2){fitT(T(svg,tx,228,l1,{f:SERIF,w:400,s:72,ls:-1.2,c:P.ink}),tw,72);fitT(T(svg,tx,290,l2,{f:SERIF,i:true,w:400,s:72,ls:-1.2,c:P.ink}),tw,72);}
+ else fitT(T(svg,tx,272,l1,{f:SERIF,w:400,s:84,ls:-1.5,c:P.ink}),tw,84);
+ fitT(T(svg,tx+2,322,sub,{f:SANS,w:500,s:18,c:P.muted}),tw,18);}
+function edHeader(P,eyebrow,num,title,sub,stats){
+ const ey=T(svg,72,150,eyebrow,{f:MONO,w:500,s:15,ls:3,c:P.muted});const ew=ey.node().getComputedTextLength();
+ svg.append("line").attr("x1",72+ew+18).attr("x2",1008).attr("y1",145).attr("y2",145).attr("stroke",P.line).attr("stroke-width",1.2);
+ const hn=T(svg,64,420,String(num),{f:SERIF,w:400,s:290,ls:-6,c:P.amber});const nw=hn.node().getComputedTextLength();
+ const tx=64+nw+40,tw=1008-tx,[l1,l2]=splitTitle(title);
+ const ts=l2?84:96;fitT(T(svg,tx,l2?296:330,l1,{f:SERIF,w:400,s:ts,ls:-1.5,c:P.ink}),tw,ts);if(l2)fitT(T(svg,tx,374,l2,{f:SERIF,i:true,w:400,s:ts,ls:-1.5,c:P.ink}),tw,ts);
+ fitT(T(svg,tx+2,420,sub,{f:SANS,w:500,s:19,c:P.muted}),tw,19);
+ const y0=470,cw=936/stats.length;[y0,y0+132].forEach(y=>svg.append("line").attr("x1",72).attr("x2",1008).attr("y1",y).attr("y2",y).attr("stroke",P.line).attr("stroke-width",1.2));
+ stats.forEach(([k,v,s,hi],i)=>{const x=72+i*cw+(i?22:0);if(i)svg.append("line").attr("x1",72+i*cw).attr("x2",72+i*cw).attr("y1",y0+22).attr("y2",y0+110).attr("stroke",P.line).attr("stroke-width",1.2);
+  T(svg,x,y0+40,k,{f:MONO,w:500,s:12,ls:2.4,c:P.muted});fitT(T(svg,x,y0+86,v,{f:SANS,w:600,s:36,ls:-.5,c:hi?P.amber:P.ink}),cw-34,36);T(svg,x,y0+112,s,{f:SANS,w:400,s:15,c:P.muted});});}
+
+/* ---------- food data ---------- */
+const CONTS=["Asia","Europe","Africa","North America","South America","Oceania"];
+const CCOL={"Asia":"#c4553d","Europe":"#2b4c8c","Africa":"#d08a2c","North America":"#2f8f8a","South America":"#6b85c9","Oceania":"#9a6aa8"};
+const CCOL_D={"Asia":"#e07a5f","Europe":"#5f86d6","Africa":"#f2a93b","North America":"#4fb3a9","South America":"#8ea6e8","Oceania":"#c79ad6"};
+const NAME=()=>(CONFIG.name||"Me").toUpperCase();
+function dish(c){return (CONFIG.tried||{})[c]||((window.DISHES||{})[c]||["—"])[0];}
+function F(){const DBw=window.WORLD_DB||{},by={},mapName={},cont={};
+ CONTS.forEach(k=>(DBw[k]||[]).forEach(([d,m])=>{cont[d]=k;mapName[d]=m||d;}));
+ const order=[...new Set((CONFIG.countries||[]).filter(c=>cont[c]))],list=order.slice().sort();const vis=new Set(list.map(c=>mapName[c]));
+ CONTS.forEach(k=>by[k]=[list.filter(c=>cont[c]===k).length,(DBw[k]||[]).length]);
+ const active=CONTS.filter(k=>by[k][0]).length;let top=CONTS[0];CONTS.forEach(k=>{if(by[k][0]>by[top][0]||(by[k][0]===by[top][0]&&by[k][0]/by[k][1]>by[top][0]/by[top][1]))top=k;});
+ return {order,list,n:list.length,vis,cont,mapName,by,active,top,topN:by[top][0],pct:Math.round(list.length/195*100)};}
+function worldMap(par,box,o){const WD=F();const feats=topojson.feature(WORLD,WORLD.objects.countries).features.filter(f=>f.properties.name!=="Antarctica");
+ const proj=d3.geoNaturalEarth1().fitExtent([[box[0],box[1]],[box[0]+box[2],box[1]+box[3]]],{type:"FeatureCollection",features:feats}),path=d3.geoPath(proj);
+ const byMap={};Object.keys(WD.mapName).forEach(d=>byMap[WD.mapName[d]]=d);
+ if(o.glow)par.append("path").datum({type:"FeatureCollection",features:feats}).attr("d",path).attr("fill",o.un).attr("filter",o.glow);
+ par.append("g").selectAll("path").data(feats).join("path").attr("d",path)
+  .attr("fill",f=>WD.vis.has(f.properties.name)?o.fill(WD.cont[byMap[f.properties.name]]||"Asia"):o.un)
+  .attr("stroke",f=>WD.vis.has(f.properties.name)?o.vStroke:o.unStroke).attr("stroke-width",.6).attr("stroke-linejoin","round");
+ feats.filter(f=>WD.vis.has(f.properties.name)&&path.area(f)<60).forEach(f=>{const [x,y]=path.centroid(f);if(!isFinite(x))return;par.append("circle").attr("cx",x).attr("cy",y).attr("r",6).attr("fill",o.fill(WD.cont[byMap[f.properties.name]]||"Asia")).attr("stroke",o.dotStroke||"#ffffff").attr("stroke-width",2);});
+ return {proj,path,WD};}
+/* stickers: drawn dishes first (in the order you listed them), plate stickers after */
+function fPick(n){const WD=F(),have=new Set(window.FOOD_STICKERS||[]);
+ if(Array.isArray(CONFIG.stickerPick))return CONFIG.stickerPick.filter(c=>WD.list.includes(c)).slice(0,n);
+ return [...WD.order.filter(c=>have.has(c)),...WD.order.filter(c=>!have.has(c))].slice(0,n);}
+function stickerLayer(slots){if(CONFIG.stickers==="off")return;const Fl=stickerFilter(5);fPick(slots.length).forEach((c,i)=>{const [x,y,k,r]=slots[i];drawSticker(svg,"c:"+c,x,y,k,r,Fl);});}
+/* menu list: dish in serif, dotted leader, country in mono */
+function menu(P,C,x0,y0,yEnd,cols,o={}){const WD=F(),list=WD.list,per=Math.max(Math.ceil(list.length/cols),1),gap=48,cw=(936-(cols-1)*gap)/cols,rh=Math.min(o.maxRh||46,(yEnd-y0)/per),fs=Math.min(o.fs||27,rh*.72);
+ list.forEach((c,i)=>{const col=Math.floor(i/per),r=i%per,x=x0+col*(cw+gap),y=y0+r*rh;
+  const ct=T(svg,x+cw,y,c.toUpperCase(),{f:MONO,w:500,s:Math.min(12.5,fs*.5),ls:1.4,c:P.muted,a:"end"});fitT(ct,cw*.42,12.5);const cwid=ct.node().getComputedTextLength();
+  svg.append("circle").attr("cx",x+cw-cwid-12).attr("cy",y-4.5).attr("r",4).attr("fill",C[WD.cont[c]]);
+  const dt=T(svg,x,y,dish(c),{f:SERIF,w:400,s:fs,c:P.ink,i:o.italic});fitT(dt,cw-cwid-40,fs);const dw=dt.node().getComputedTextLength();
+  const lx1=x+dw+10,lx2=x+cw-cwid-24;if(lx2>lx1+8)svg.append("line").attr("x1",lx1).attr("x2",lx2).attr("y1",y-3).attr("y2",y-3).attr("stroke",P.line).attr("stroke-width",1.6).attr("stroke-dasharray","1.5 6").attr("stroke-linecap","round");});}
+
+/* dish-sticker grid: picks the column count that gives the biggest stickers for the box, labels each with its dish.
+   Returns the placed cells [{c,x,y,s}]. If they can't all fit at a readable size, the rest become "+N more". */
+function dishGrid([bx,by,bw,bh],P,o={}){const WD=F(),all=o.list||WD.order;
+ if(CONFIG.stickers==="off"){menu(P,o.C||CCOL,bx,by+34,by+bh,2);return [];}
+ const fit=n=>{let b={s:0};for(let c=1;c<=10;c++){const rows=Math.ceil(n/c),s=Math.min(bw/c*.92,bh/rows/1.36,o.maxS||210);if(s>b.s)b={s,c,rows};}return b;};
+ let n=all.length;while(n>1&&fit(n).s<(o.minS||74))n--;const more=all.length-n;if(more)n=Math.max(1,n-1);
+ const cells=n+(more?1:0),{s,c,rows}=fit(cells),rowH=Math.min(s*1.5,bh/rows),top=by+(bh-rows*rowH)/2,k=s/118,fs=Math.max(12,Math.min(30,s*.18)),r=rnd(n*13+(o.seed||1)),Fl=stickerFilter(5),out=[];
+ const font=o.font||SERIF,halo=P.halo||null;
+ for(let i=0;i<cells;i++){const row=Math.floor(i/c),m=Math.min(c,cells-row*c),j=i-row*c,x=bx+bw/2+(j-(m-1)/2)*(bw/c),y0=top+row*rowH+(rowH-s*1.3)/2;
+  if(i>=n){T(svg,x,y0+s*.55,`+${more}`,{f:SERIF,i:true,s:fs*1.6,c:P.muted,a:"middle"});T(svg,x,y0+s*.55+fs*1.1,"more plates",{f:MONO,s:fs*.5,ls:1.4,c:P.muted,a:"middle"});continue;}
+  const cc=all[i],y=y0+s*.46;drawSticker(svg,"c:"+cc,x+(r()-.5)*s*.08,y,k,(r()-.5)*(o.rot??16),Fl);
+  const lt=T(svg,x,y0+s+fs*.5,dish(cc),{f:font,i:font===SERIF||font===BODONI,w:font===SANS?600:400,s:fs,c:P.ink,a:"middle",st:halo,sw:halo?fs*.28:0});fitT(lt,bw/c*.98,fs);
+  if(o.country!==false&&fs>=14)T(svg,x,y0+s+fs*1.4,cc.toUpperCase(),{f:MONO,w:500,s:Math.max(9,fs*.42),ls:1.4,c:P.muted,a:"middle",st:halo,sw:halo?4:0});
+  out.push({c:cc,x,y,s});}
+ return out;}
+
+/* ---------- 1/2  Food Atlas (light / dark) ---------- */
+const ATLAS={light:{bg:"#f3efe8",surf:"#fffdf9",ink:"#1f1a17",muted:"#7a6e64",line:"#ddd3c6",amber:"#c2502f",un:"#f0ebe3",unS:"#ddd3c6"},
+ dark:{dark:true,bg:"#14110f",surf:"#1c1815",ink:"#f1e9de",muted:"#a39686",line:"#3a322b",amber:"#ee8a5a",un:"#2a2420",unS:"#3a322b"}};
+function foodAtlas(P){const WD=F(),C=P.dark?CCOL_D:CCOL,sh=shadow(0,8,18,"#2a1a10",P.dark?.4:.07);
+ dotBg(P.bg,P.line);
+ edHeader(P,`${NAME()}  ·  FOOD LOG  ·  ${CONFIG.sinceShort.toUpperCase()}`,WD.n,CONFIG.title,`of 195 cuisines  ·  ${CONFIG.since}`,
+  [["WORLD",`${WD.pct}%`,"of cuisines tasted"],["CONTINENTS",`${WD.active} of 6`,WD.active===6?"all six":`${6-WD.active} to go`],["TOP CONTINENT",WD.top,`${WD.topN} cuisines`,true]]);
+ svg.append("rect").attr("x",72).attr("y",644).attr("width",936).attr("height",430).attr("rx",14).attr("fill",P.surf).attr("stroke",P.line).attr("stroke-width",1.5).attr("filter",sh);
+ worldMap(svg,[96,668,888,340],{fill:k=>C[k],un:P.un,vStroke:P.surf,unStroke:P.unS,dotStroke:P.surf});
+ const ms=svg.append("text").attr("font-family",SANS).attr("font-size",15).attr("font-weight",600).attr("opacity",0);const ws=CONTS.map(k=>{ms.text(k);return ms.node().getComputedTextLength()+38;});ms.remove();
+ let lx=540-ws.reduce((a,b)=>a+b,0)/2;CONTS.forEach((k,i)=>{svg.append("rect").attr("x",lx).attr("y",1032).attr("width",13).attr("height",13).attr("rx",3).attr("fill",C[k]);T(svg,lx+20,1044,k,{f:SANS,w:600,s:15,c:P.muted});lx+=ws[i];});
+ // continent strip
+ const cw=936/6;CONTS.forEach((k,i)=>{const x=72+i*cw,[v,tt]=WD.by[k];T(svg,x,1124,k==="North America"?"N. America":k==="South America"?"S. America":k,{f:SANS,w:600,s:16,c:P.ink});
+  T(svg,x+cw-14,1124,`${v}/${tt}`,{f:MONO,w:500,s:12,c:P.muted,a:"end"});svg.append("rect").attr("x",x).attr("y",1136).attr("width",cw-14).attr("height",4).attr("rx",2).attr("fill",P.un);
+  svg.append("rect").attr("x",x).attr("y",1136).attr("width",Math.max(v?6:0,(cw-14)*v/tt)).attr("height",4).attr("rx",2).attr("fill",C[k]);});
+ // the menu
+ T(svg,72,1230,"The menu",{f:SERIF,w:400,s:54,ls:-.5,c:P.ink});T(svg,1008,1226,`${WD.n} PLATES  ·  ${WD.active} CONTINENTS`,{f:MONO,w:500,s:14,ls:2.4,c:P.amber,a:"end"});
+ svg.append("line").attr("x1",72).attr("x2",1008).attr("y1",1254).attr("y2",1254).attr("stroke",P.line).attr("stroke-width",1.2);
+ dishGrid([72,1266,936,600],Object.assign({},P,{halo:P.bg}),{C});
+ stickerLayer([[968,228,1.25,8]]);}
+function v1(){foodAtlas(ATLAS.light);}
+function v2(){foodAtlas(ATLAS.dark);}
+
+/* ---------- 3  Food Wrapped ---------- */
+function v3(){const WD=F(),INK="#1f1a17",MUT="#7a6e64",AMB="#c2502f",ACC="#2f8f8a",C=CCOL;
+ aura({base:"#f3efe8",blobs:[[120,200,330,"#f4dccb"],[980,240,300,"#f1e6c8"],[960,1000,340,"#e6e8dc"],[100,1050,320,"#f2d9d0"],[560,1750,380,"#ece3d3"],[1000,1820,240,"#e3ebe4"]]});
+ const sh=shadow(0,12,22,"#3a2416",.10),glass=(x,y,w,h,r=22)=>svg.append("rect").attr("x",x).attr("y",y).attr("width",w).attr("height",h).attr("rx",r).attr("fill","#ffffff").attr("fill-opacity",.72).attr("stroke","#ffffff").attr("stroke-width",2).attr("filter",sh);
+ edTop({muted:MUT,line:"#ddd3c6",amber:AMB,ink:INK},`${NAME()}  ·  FOOD WRAPPED  ·  ${CONFIG.sinceShort.toUpperCase()}`,WD.n,"Food","Wrapped",`cuisines  ·  ${WD.active} of 6 continents  ·  ${CONFIG.since}`);
+ glass(72,348,936,160);svg.append("rect").attr("x",96).attr("y",372).attr("width",112).attr("height",112).attr("rx",12).attr("fill",lg(["#c2502f","#d08a2c","#2f8f8a"],1,1));
+ worldMap(svg,[102,404,100,50],{fill:()=>"#ffffff",un:"rgba(255,255,255,.3)",vStroke:"none",unStroke:"none",dotStroke:"none"});
+ T(svg,236,402,"NOW SERVING",{f:MONO,w:600,s:14,ls:3,c:AMB});fitT(T(svg,236,446,CONFIG.title,{f:DISP,w:700,s:38,ls:-1,c:INK}),640,38);T(svg,236,474,`${CONFIG.name}  ·  ${WD.n} plates  ·  ${CONFIG.sinceShort}`,{f:SANS,s:18,c:MUT});
+ svg.append("rect").attr("x",236).attr("y",488).attr("width",660).attr("height",6).attr("rx",3).attr("fill","#ebe3d8");svg.append("rect").attr("x",236).attr("y",488).attr("width",660*WD.n/195).attr("height",6).attr("rx",3).attr("fill",AMB);
+ svg.append("circle").attr("cx",958).attr("cy",428).attr("r",30).attr("fill",INK);svg.append("path").attr("d","M950,414 L972,428 L950,442Z").attr("fill","#fff");
+ [[`${WD.pct}%`,"WORLD","of cuisines tasted"],[`${WD.active}/6`,"CONTINENTS",WD.active===6?"all six":`${6-WD.active} to go`],[WD.top,"TOP CONTINENT",`${WD.topN} cuisines`]].forEach(([v,k,s],i)=>{const x=72+i*316;glass(x,530,304,124);
+  T(svg,x+24,564,k,{f:MONO,w:600,s:14,ls:2,c:MUT});fitT(T(svg,x+22,618,v,{f:DISP,w:700,s:50,c:i===2?C[WD.top]:INK}),260,50);T(svg,x+24,642,s,{f:SANS,s:16,c:MUT});});
+ glass(72,678,936,480);svg.append("path").attr("d","M72,700 a22,22 0 0 1 22,-22 h892 a22,22 0 0 1 22,22 v24 h-936Z").attr("fill","#ffffff").attr("fill-opacity",.6);
+ ["#ff5f57","#febc2e","#28c840"].forEach((c,i)=>svg.append("circle").attr("cx",100+i*22).attr("cy",702).attr("r",7).attr("fill",c));T(svg,540,708,"menu.render(world)",{f:MONO,w:500,s:16,c:MUT,a:"middle"});
+ worldMap(svg,[96,744,888,396],{fill:k=>C[k],un:"rgba(255,255,255,.95)",vStroke:"#ffffff",unStroke:"#e6ded3"});
+ const Pg={ink:INK,muted:MUT,halo:"#fbf8f4",line:"#ebe3d8"};
+ glass(72,1182,936,262);T(svg,98,1226,"Top dishes",{f:DISP,w:700,s:26,ls:-.5,c:INK});T(svg,982,1226,"ON REPEAT",{f:MONO,w:600,s:13,ls:2,c:AMB,a:"end"});
+ dishGrid([84,1236,912,200],Pg,{list:WD.order.slice(0,5),maxS:150,country:false}).forEach((p,i)=>T(svg,p.x-p.s*.5,p.y-p.s*.26,String(i+1),{f:SERIF,s:44,c:AMB,a:"middle",st:"#fbf8f4",sw:6}));
+ glass(72,1464,936,372);T(svg,98,1508,"Tasting history",{f:DISP,w:700,s:26,ls:-.5,c:INK});T(svg,982,1508,`${WD.n} of 195`,{f:MONO,w:600,s:16,c:AMB,a:"end"});
+ if(WD.n>5)dishGrid([84,1520,912,308],Pg,{list:WD.order.slice(5),seed:5});else T(svg,540,1680,"More plates soon.",{f:SERIF,i:true,s:34,c:MUT,a:"middle"});
+ shields(1856,[["cuisines",`${WD.n}`,"#2f8f8a"],["world",`${WD.pct}%`,"#c2502f"],["continents",`${WD.active}/6`,"#d08a2c"],["next_bite","TBD","#6b85c9"]]);
+ stickerLayer([[972,170,1.05,9]]);}
+
+/* ---------- 4  Stylist: The Taste Issue ---------- */
+function v4(){const WD=F(),INK="#141210",MUT="#7a7068",PAPER="#f4ede4",RED="#9b2d30";
+ const R={"Asia":["#c8603f","Paprika"],"Europe":["#8a9a5b","Olive"],"Africa":["#dcae5a","Saffron"],"North America":["#3f4f6e","Blueberry"],"South America":["#6b4a3a","Cacao"],"Oceania":["#e3aeb1","Rosé"]};
+ bg(PAPER);noise(.06,.85,[.4,.32,.25]);
+ fitT(T(svg,540,300,"TASTE",{f:BODONI,w:700,s:250,ls:-2,c:INK,a:"middle"}),960,250);
+ T(svg,72,90,"THE FOOD ISSUE",{f:SANS,w:600,s:17,ls:5,c:INK});T(svg,1008,90,`NO. ${WD.n}`,{f:SANS,w:600,s:17,ls:5,c:INK,a:"end"});
+ svg.append("line").attr("x1",72).attr("x2",1008).attr("y1",332).attr("y2",332).attr("stroke",INK).attr("stroke-width",1);
+ T(svg,72,362,`CURATED BY ${NAME()}`,{f:SANS,w:500,s:15,ls:4,c:MUT});T(svg,1008,362,CONFIG.since.toUpperCase(),{f:SANS,w:500,s:15,ls:4,c:MUT,a:"end"});
+ worldMap(svg,[60,400,960,440],{fill:k=>R[k][0],un:"#e9dfd2",vStroke:PAPER,unStroke:"#ddd1c1",glow:shadow(0,18,24,INK,.12),dotStroke:PAPER});
+ {const nb=T(svg,72,970,`${WD.n}`,{f:BODONI,w:700,s:150,c:RED});const nx=72+nb.node().getComputedTextLength()+22;T(svg,nx,920,"CUISINES",{f:BODONI,w:700,s:46,ls:2,c:INK});T(svg,nx,964,"The Tasting Edit",{f:BODONI,i:true,w:500,s:40,c:INK});}
+ T(svg,1008,900,`Around the World in ${WD.n} Plates`,{f:BODONI,i:true,w:500,s:30,c:INK,a:"end"});T(svg,1008,934,`${WD.active} continents, one fork`,{f:SANS,w:500,s:18,c:MUT,a:"end"});
+ const pick=WD.order[0];if(pick){T(svg,1008,984,`Chef's Pick: ${dish(pick)}`,{f:BODONI,i:true,w:500,s:30,c:INK,a:"end"});T(svg,1008,1016,`straight from ${pick}`,{f:SANS,w:500,s:18,c:MUT,a:"end"});}
+ T(svg,72,1080,"THIS SEASON'S PALETTE",{f:SANS,w:600,s:16,ls:5,c:INK});
+ CONTS.forEach((k,i)=>{const x=72+i*158,y=1104,w=146;svg.append("rect").attr("x",x).attr("y",y).attr("width",w).attr("height",190).attr("fill","#ffffff").attr("filter",shadow(0,6,10,INK,.08));
+  svg.append("rect").attr("x",x+9).attr("y",y+9).attr("width",w-18).attr("height",106).attr("fill",R[k][0]);
+  T(svg,x+11,y+146,R[k][1],{f:BODONI,i:true,w:500,s:22,c:INK});fitT(T(svg,x+11,y+172,`${k.toUpperCase()} · ${WD.by[k][0]}/${WD.by[k][1]}`,{f:SANS,w:600,s:11,ls:1,c:MUT}),w-20,11);});
+ T(svg,72,1352,"ON THE MENU",{f:SANS,w:600,s:16,ls:5,c:INK});
+ dishGrid([72,1370,936,370],{ink:INK,muted:MUT,halo:PAPER},{font:BODONI,seed:4});
+ const bc=svg.append("g").attr("transform","translate(864,1752)");bc.append("rect").attr("x",-10).attr("y",-10).attr("width",164).attr("height",112).attr("fill","#fff");
+ const r=rnd(WD.n+3);let xx=0;while(xx<140){const w=1+Math.floor(r()*3.5);bc.append("rect").attr("x",xx).attr("y",0).attr("width",w).attr("height",70).attr("fill",INK);xx+=w+1+Math.floor(r()*3);}
+ T(bc,72,90,`0 19 5 ${String(WD.n).padStart(2,"0")} FOOD`,{f:MONO,s:13,c:INK,a:"middle"});
+ T(svg,72,1830,"$0.00 · BON APPÉTIT",{f:SANS,w:600,s:15,ls:4,c:MUT});
+ stickerLayer([[1004,420,.9,10]]);}
+
+/* ---------- career skins: shared helpers ---------- */
+const GOLDS=["#a07a35","#f3dc9b","#c19a4b","#f7e6b0","#8f6a2b"];
+function heart(g,x,y,s,c){return g.append("path").attr("transform",`translate(${x},${y}) scale(${s})`).attr("d","M0,6 C-9,-2 -9,-10 -3.5,-10 C-1,-10 0,-8 0,-7 C0,-8 1,-10 3.5,-10 C9,-10 9,-2 0,6Z").attr("fill",c);}
+function cardBox(g,x,y,w,h,o={}){return g.append("rect").attr("x",x).attr("y",y).attr("width",w).attr("height",h).attr("rx",o.r??18).attr("fill",o.fill||"#fff").attr("stroke",o.stroke||"#e3e8ef").attr("stroke-width",o.sw??1.5).attr("filter",o.sh||null);}
+function edStats(P,y0,stats){const cw=936/stats.length;
+ [y0,y0+132].forEach(y=>svg.append("line").attr("x1",72).attr("x2",1008).attr("y1",y).attr("y2",y).attr("stroke",P.line).attr("stroke-width",1.2));
+ stats.forEach(([k,v,s,hi],i)=>{const x=72+i*cw+(i?22:0);if(i)svg.append("line").attr("x1",72+i*cw).attr("x2",72+i*cw).attr("y1",y0+22).attr("y2",y0+110).attr("stroke",P.line).attr("stroke-width",1.2);
+  T(svg,x,y0+40,k,{f:MONO,w:500,s:12,ls:2.4,c:P.muted});fitT(T(svg,x,y0+86,v,{f:SANS,w:600,s:36,ls:-.5,c:hi?P.amber:P.ink}),cw-34,36);T(svg,x,y0+112,s,{f:SANS,w:400,s:15,c:P.muted});});}
+/* continents sorted by how many cuisines were tasted */
+const contRank=WD=>CONTS.map(k=>[k,...WD.by[k]]).sort((a,b)=>b[1]-a[1]||b[1]/b[2]-a[1]/a[2]);
+/* dish list in columns: draw(x,y,country,rowH) */
+function dishCols(x0,y0,yEnd,cols,colW,maxRh,draw){const WD=F(),per=Math.max(Math.ceil(WD.n/cols),1),rh=Math.min(maxRh,(yEnd-y0)/per);WD.list.forEach((c,i)=>draw(x0+Math.floor(i/per)*colW,y0+(i%per)*rh,c,rh));}
+const who=fb=>CONFIG.name&&CONFIG.name!=="Me"?CONFIG.name:fb;
+
+/* ---------- 5  Physician: dietary exposure study (journal article) ---------- */
+function v5(){const WD=F(),INK="#1c1b1a",MUT="#6b6660",BUR="#8b1e2d",RULE="#1c1b1a";
+ const R={"Asia":"#8b1e2d","Europe":"#b5534a","Africa":"#c98a7d","North America":"#a8424f","South America":"#6b1724","Oceania":"#d9a79c"};
+ bg("#fbf9f4");noise(.045,.9,[.4,.35,.3]);
+ T(svg,540,150,"THE  JOURNAL  OF  GLOBAL  GASTRONOMY",{f:SERIF,w:400,s:34,ls:3,c:INK,a:"middle"});
+ svg.append("line").attr("x1",72).attr("x2",1008).attr("y1",172).attr("y2",172).attr("stroke",RULE).attr("stroke-width",2.5);svg.append("line").attr("x1",72).attr("x2",1008).attr("y1",178).attr("y2",178).attr("stroke",RULE).attr("stroke-width",.8);
+ T(svg,72,206,`VOL. ${WD.n}  ·  ORIGINAL ARTICLE`,{f:SANS,w:600,s:15,ls:2,c:BUR});T(svg,1008,206,"OPEN ACCESS",{f:SANS,w:600,s:15,ls:2,c:MUT,a:"end"});
+ let y=wrapT(svg,72,278,"Dietary Exposure to World Cuisines in a Single Diner: A Longitudinal Cohort Study",936,{f:SERIF,w:400,s:50,c:INK},56);
+ T(svg,72,y+46,`${who("A. Diner")}, MD`,{f:SERIF,i:true,w:400,s:26,c:MUT});
+ const ay=y+76,low=contRank(WD).slice().reverse()[0][0];svg.append("rect").attr("x",72).attr("y",ay).attr("width",936).attr("height",236).attr("fill","#f3eee4");svg.append("rect").attr("x",72).attr("y",ay).attr("width",6).attr("height",236).attr("fill",BUR);
+ T(svg,100,ay+38,"ABSTRACT",{f:SANS,w:700,s:15,ls:3,c:BUR});
+ const ab=[["Background","Little is known about one diner's exposure to the world's 195 cuisines."],["Methods",`Every cuisine tasted ${CONFIG.since} was recorded with its signature dish and grouped by continent.`],["Results",`${WD.n} of 195 cuisines (${WD.pct}%) were tasted across ${WD.active} of 6 continents. ${WD.top} showed the highest exposure (${WD.topN} cuisines).`],["Conclusions",`Further tasting is indicated. ${195-WD.n} cuisines remain.`]];
+ let yy=ay+72;ab.forEach(([k,v])=>{const words=(k+". "+v).split(" ");let line="",lines=[];const ms=T(svg,0,-99,"",{f:SANS,s:18});
+  words.forEach(w=>{const test=line?line+" "+w:w;ms.text(test);if(ms.node().getComputedTextLength()>880&&line){lines.push(line);line=w;}else line=test;});lines.push(line);ms.remove();
+  lines.forEach((ln,j)=>{const tx=T(svg,100,yy,"",{f:SANS,s:18,c:INK}).attr("xml:space","preserve");if(j===0){tx.append("tspan").attr("font-weight",700).text(k+". ");tx.append("tspan").text(ln.slice(k.length+2));}else tx.text(ln);yy+=25;});yy+=6;});
+ const fy=ay+266;T(svg,72,fy,"Figure 1.",{f:SANS,w:700,s:18,c:INK});T(svg,160,fy,"Cuisines tasted, by country of origin.",{f:SANS,s:18,c:MUT});
+ worldMap(svg,[72,fy+14,936,290],{fill:k=>R[k],un:"#ebe5da",vStroke:"#fbf9f4",unStroke:"#ddd5c6",dotStroke:"#fbf9f4"});
+ const ty=fy+336;T(svg,72,ty,"Table 1.",{f:SANS,w:700,s:18,c:INK});T(svg,152,ty,"Exposure by continent.",{f:SANS,s:18,c:MUT});
+ const cols=[[72,"Continent","start"],[560,"Tasted","end"],[740,"Total","end"],[1008,"Exposure, %","end"]];
+ svg.append("line").attr("x1",72).attr("x2",1008).attr("y1",ty+18).attr("y2",ty+18).attr("stroke",RULE).attr("stroke-width",1.6);
+ cols.forEach(([x,h,a])=>T(svg,x,ty+46,h,{f:SANS,w:700,s:17,c:INK,a}));svg.append("line").attr("x1",72).attr("x2",1008).attr("y1",ty+60).attr("y2",ty+60).attr("stroke",RULE).attr("stroke-width",.8);
+ contRank(WD).forEach(([k,v,tt],i)=>{const yr=ty+92+i*32;svg.append("rect").attr("x",72).attr("y",yr-15).attr("width",10).attr("height",10).attr("fill",R[k]);
+  T(svg,92,yr-5,k,{f:SANS,s:18,c:INK});T(svg,560,yr-5,`${v}`,{f:SANS,s:18,c:INK,a:"end"});T(svg,740,yr-5,`${tt}`,{f:SANS,s:18,c:INK,a:"end"});T(svg,1008,yr-5,`${Math.round(v/tt*100)}`,{f:SANS,w:600,s:18,c:k===WD.top?BUR:INK,a:"end"});});
+ const ey=ty+92+6*32;svg.append("line").attr("x1",72).attr("x2",1008).attr("y1",ey-18).attr("y2",ey-18).attr("stroke",RULE).attr("stroke-width",1.6);
+ T(svg,72,ey+12,`Total: ${WD.n} of 195 cuisines (${WD.pct}%).`,{f:SANS,w:600,s:18,c:INK});
+ const lead=WD.order.find(c=>WD.cont[c]===WD.top);
+ const dy=ey+62;T(svg,72,dy,"DISCUSSION",{f:SANS,w:700,s:15,ls:3,c:BUR});
+ const dy2=wrapT(svg,72,dy+34,`${WD.top} dominated intake${lead?`, led by ${dish(lead).toLowerCase()} (${lead})`:""}. ${low} remains the largest gap. No adverse events were reported beyond mild food comas.`,936,{f:SERIF,i:true,w:400,s:25,c:INK},31);
+ T(svg,72,dy2+50,"Figure S1.",{f:SANS,w:700,s:18,c:INK});T(svg,170,dy2+50,"Dishes tasted, in order of first exposure.",{f:SANS,s:18,c:MUT});
+ dishGrid([72,dy2+62,936,1826-(dy2+62)],{ink:INK,muted:MUT,halo:"#fbf9f4"},{seed:2,minS:62});
+ svg.append("line").attr("x1",72).attr("x2",1008).attr("y1",1838).attr("y2",1838).attr("stroke",RULE).attr("stroke-width",.8);
+ T(svg,72,1866,`J Glob Gastron · doi:10.0195/cuisines.${WD.n}`,{f:SANS,s:15,c:MUT});T(svg,1008,1866,"1",{f:SANS,w:600,s:15,c:INK,a:"end"});
+ stickerLayer([[1006,fy+40,.8,10]]);}
+
+/* ---------- 6  CEO: tasting portfolio (annual report) ---------- */
+function v6(){const WD=F(),IV="#f3ece0",MUT="#9a9083",GS="#c9a45c";const GOLD=lg(GOLDS,1,1),FOIL=lg(GOLDS,1,.55,[72,700,1008,1150]);
+ svg.append("rect").attr("width",1080).attr("height",1920).attr("fill",lg(["#151413","#0b0a0a"],0,1));noise(.05,.95,[1,.92,.82]);
+ svg.append("rect").attr("x",0).attr("y",0).attr("width",1080).attr("height",8).attr("fill",GOLD);
+ edTop({muted:MUT,line:"#3a342c",amber:GOLD,ink:IV},`ANNUAL REPORT  ·  TASTING PORTFOLIO  ·  FY ${CONFIG.sinceShort.toUpperCase()}`,WD.n,"Tasting","Portfolio",`cuisines acquired  ·  ${CONFIG.since}`);
+ edStats({muted:MUT,line:"#3a342c",amber:GS,ink:IV},408,[["MARKET COVERAGE",`${WD.pct}%`,"of world cuisines"],["UNTAPPED",`${195-WD.n}`,"markets left"],["CONTINENTS",`${WD.active} / 6`,"regions active",true]]);
+ svg.append("line").attr("x1",72).attr("x2",1008).attr("y1",612).attr("y2",612).attr("stroke",GOLD).attr("stroke-width",1.2);
+ worldMap(svg,[72,636,936,420],{fill:()=>FOIL,un:"#1e1c1a",vStroke:"#0b0a0a",unStroke:"#302d29",glow:shadow(0,0,22,GS,.25),dotStroke:"#0b0a0a"});
+ const ky=1090,flag=WD.order[0];[[WD.top,"TOP MARKET"],[flag?dish(flag):"—","FLAGSHIP DISH"],[`${WD.n}`,"HOLDINGS"]].forEach(([v,k],i)=>{const x=72+i*316;
+  svg.append("rect").attr("x",x).attr("y",ky).attr("width",304).attr("height",120).attr("fill","#ffffff").attr("fill-opacity",.04).attr("stroke",GS).attr("stroke-opacity",.4);
+  T(svg,x+22,ky+36,k,{f:SANS,w:500,s:14,ls:3,c:MUT});fitT(T(svg,x+20,ky+94,v,{f:SERIF,i:true,w:400,s:50,c:IV}),264,50);});
+ T(svg,72,1270,"Holdings",{f:SERIF,i:true,w:400,s:36,c:IV});T(svg,1008,1266,`${WD.n} POSITIONS  ·  ${WD.active} CONTINENTS`,{f:SANS,w:500,s:14,ls:3,c:MUT,a:"end"});
+ dishGrid([72,1288,936,384],{ink:IV,muted:MUT,halo:"#0f0e0d"},{seed:6});
+ svg.append("line").attr("x1",72).attr("x2",1008).attr("y1",1684).attr("y2",1684).attr("stroke",GOLD).attr("stroke-width",.8);
+ T(svg,72,1744,"“Diversify the plate.”",{f:SERIF,i:true,w:400,s:44,c:IV});
+ T(svg,72,1800,who("The Diner"),{f:SERIF,i:true,w:400,s:34,c:GS});T(svg,72,1836,"CHIEF TASTING OFFICER",{f:SANS,w:500,s:15,ls:4,c:MUT});
+ T(svg,1008,1836,`FY · ${CONFIG.sinceShort}`,{f:SANS,w:500,s:15,ls:3,c:MUT,a:"end"});
+ stickerLayer([[976,250,1.0,8]]);}
+
+/* ---------- 7  Doctor: nutrition chart (patient record) ---------- */
+function v7(){const WD=F(),INK="#12313a",TEAL="#2a8c82",CORAL="#e07a6a",MUT="#6d8a90",LINE="#d9e7e4";
+ const R={"Asia":"#3f9c8f","Europe":"#2f6f8a","Africa":"#e0937a","North America":"#5aa7c4","South America":"#7fbfb3","Oceania":"#b9a3d0"};
+ bg("#f3f8f7");noise(.035,.9,[.2,.4,.4]);const sh=shadow(0,8,18,INK,.06);
+ svg.append("rect").attr("width",1080).attr("height",12).attr("fill",TEAL);
+ edTop({muted:MUT,line:LINE,amber:TEAL,ink:INK},`PATIENT CHART  ·  NUTRITION  ·  MRN 0195-FOOD`,WD.n,"Nutrition","Chart",`cuisines  ·  patient ${who("Me")}  ·  ${CONFIG.since}`);
+ let d="M72,392";const pts=[[140,0],[160,-8],[178,0],[196,0],[206,14],[222,-46],[238,20],[252,0],[300,0],[318,-10],[340,0]];
+ for(let k=0;k<3;k++)pts.forEach(([x,y])=>d+=` L${72+k*300+x},${392+y}`);d+=" L1008,392";
+ svg.append("path").attr("d",d).attr("fill","none").attr("stroke",TEAL).attr("stroke-width",3.5).attr("stroke-linejoin","round").attr("stroke-linecap","round");
+ heart(svg,1000,396,2.2,CORAL);
+ edStats({muted:MUT,line:LINE,amber:CORAL,ink:INK},430,[["CUISINES",`${WD.n} / 195`,"tasted"],["COVERAGE",`${WD.pct}%`,"of the world"],["CONTINENTS",`${WD.active} / 6`,WD.active===6?"all active":`${6-WD.active} to go`],["APPETITE","High ↑","chronic",true]]);
+ const mg=svg.append("g");cardBox(mg,72,600,936,440,{r:22,stroke:LINE,sh});
+ T(mg,100,644,"Imaging  ·  full palate scan",{f:DISP,w:700,s:24,c:INK});T(mg,980,644,"world",{f:MONO,s:15,c:MUT,a:"end"});
+ worldMap(mg,[100,664,880,350],{fill:k=>R[k],un:"#e6efed",vStroke:"#ffffff",unStroke:"#d3e2df"});
+ const dg=svg.append("g").attr("transform","translate(0,-100)");cardBox(dg,72,1166,452,262,{r:22,stroke:LINE,sh});
+ T(dg,98,1210,"DIAGNOSIS",{f:MONO,w:600,s:15,ls:3,c:TEAL});T(dg,98,1266,"Chronic curiosity",{f:SERIF,i:true,w:400,s:44,c:INK});
+ wrapT(dg,98,1312,`Presents with ${WD.n} cuisines across ${WD.active} continents. Strongest response to ${WD.top}.`,400,{f:SANS,s:19,c:MUT},28);
+ T(dg,98,1404,"Prognosis: delicious",{f:SANS,w:600,s:19,c:TEAL});
+ const rx=svg.append("g").attr("transform","translate(0,-100)");cardBox(rx,556,1166,452,262,{r:22,stroke:LINE,sh});
+ T(rx,582,1240,"℞",{f:SERIF,i:true,w:400,s:66,c:CORAL});T(rx,642,1212,"PRESCRIPTION",{f:MONO,w:600,s:15,ls:3,c:TEAL});
+ T(rx,642,1250,`Try ${195-WD.n} more cuisines`,{f:SERIF,i:true,w:400,s:32,c:INK});T(rx,582,1302,"Sig: one new dish, as needed.",{f:SANS,s:19,c:MUT});T(rx,582,1332,"Refills: unlimited",{f:SANS,s:19,c:MUT});
+ rx.append("line").attr("x1",582).attr("x2",980).attr("y1",1394).attr("y2",1394).attr("stroke",LINE).attr("stroke-width",1.5);
+ T(rx,590,1386,`Dr. ${who("Appetite")}`,{f:SERIF,i:true,w:400,s:34,c:INK});
+ const lg2=svg.append("g");cardBox(lg2,72,1354,936,494,{r:22,stroke:LINE,sh});T(lg2,100,1398,"Intake log",{f:DISP,w:700,s:24,c:INK});T(lg2,980,1398,`${WD.n} entries`,{f:MONO,s:15,c:MUT,a:"end"});
+ dishGrid([92,1412,896,426],{ink:INK,muted:MUT,halo:"#ffffff"},{font:SANS,seed:7});
+ stickerLayer([[990,262,1.0,8]]);}
+
+/* ---------- 8/9  Sticker Bomb: every dish is a big sticker ---------- */
+const BOMB={light:{bg:"#f3efe8",ink:"#1f1a17",muted:"#7a6e64",line:"#ddd3c6",amber:"#c2502f",un:"#e6ddd0",halo:"#f3efe8",C:CCOL},
+ dark:{bg:"#14110f",ink:"#f1e9de",muted:"#a39686",line:"#3a322b",amber:"#ee8a5a",un:"#2a2420",halo:"#14110f",C:CCOL_D,dark:true}};
+function bomb(P){const WD=F(),Fl=stickerFilter(5),r=rnd(WD.n*7+11);
+ bg(P.bg);noise(P.dark?.05:.045,.9,P.dark?[1,.92,.82]:[.4,.32,.25]);
+ // header: eyebrow, huge count, two-line title
+ const ey=T(svg,72,118,`${NAME()}  ·  FOOD LOG  ·  ${CONFIG.sinceShort.toUpperCase()}`,{f:MONO,w:500,s:15,ls:3,c:P.muted});
+ svg.append("line").attr("x1",72+ey.node().getComputedTextLength()+18).attr("x2",1008).attr("y1",113).attr("y2",113).attr("stroke",P.line).attr("stroke-width",1.2);
+ const hn=T(svg,58,396,String(WD.n),{f:SERIF,w:400,s:300,ls:-8,c:P.amber});const tx=58+hn.node().getComputedTextLength()+30,tw=1008-tx,[l1,l2]=splitTitle(CONFIG.title);
+ fitT(T(svg,tx,258,l1,{f:SERIF,w:400,s:96,ls:-2,c:P.ink}),tw,96);if(l2)fitT(T(svg,tx,346,l2,{f:SERIF,i:true,w:400,s:96,ls:-2,c:P.ink}),tw,96);
+ fitT(T(svg,tx+4,392,`${WD.active} of 6 continents  ·  ${CONFIG.since}`,{f:SANS,w:500,s:20,c:P.muted}),tw,20);
+ // full-bleed map
+ worldMap(svg,[24,436,1032,470],{fill:k=>P.C[k],un:P.un,vStroke:P.bg,unStroke:P.bg,dotStroke:P.bg});
+ if(CONFIG.stickers==="off"){menu(Object.assign({},P,{surf:P.bg}),P.C,72,1000,1800,2);}
+ else{
+  // collage under the map. Many cuisines: staggered 5/4 rows plus open ocean around the map. Few: a centred grid of bigger stickers.
+  const list=fPick(WD.n),N=list.length;let big,K;
+  if(N>18){big=[[1036,[130,330,540,750,950]],[1200,[230,440,650,860]],[1364,[130,330,540,750,950]],[1528,[230,440,650,860]],[1692,[130,330,540,750,950]]].flatMap(([y,xs])=>xs.map(x=>[x,y]));K=1.2;}
+  else{const cols=N<=4?2:N<=9?3:4,nr=Math.ceil(N/cols),rh=Math.min(360,800/nr),cw=936/cols;K=Math.min(1.9,rh/150);big=[];
+   for(let rr=0;rr<nr;rr++){const m=Math.min(cols,N-rr*cols),y=1000+(810-nr*rh)/2+rh*.42+rr*rh;for(let j=0;j<m;j++)big.push([540+(j-(m-1)/2)*cw,y]);}}
+  const sea=[[920,250],[90,540],[440,640],[1000,560],[108,780],[700,850],[480,840],[1000,760]],slots=[...big,...sea],fs=28*Math.min(1.35,K/1.2);
+  list.slice(0,slots.length).forEach((c,i)=>{const isBig=i<big.length,[bx,by]=slots[i],x=bx+(r()-.5)*30,y=by+(r()-.5)*14,rot=(r()-.5)*22,k=isBig?K:.85;
+   drawSticker(svg,"c:"+c,x,y,k,rot,Fl);
+   if(isBig){const ly=y+63*k+2;T(svg,x,ly,dish(c),{f:SERIF,i:true,w:400,s:fs,c:P.ink,a:"middle",st:P.halo,sw:7});
+    T(svg,x,ly+fs*.8,c.toUpperCase(),{f:MONO,w:500,s:11*fs/28,ls:1.6,c:P.muted,a:"middle",st:P.halo,sw:5});}});
+  if(list.length>slots.length)T(svg,1008,1800,`+ ${list.length-slots.length} more plates`,{f:SERIF,i:true,s:26,c:P.muted,a:"end"});}
+ // footer stats
+ svg.append("line").attr("x1",72).attr("x2",1008).attr("y1",1836).attr("y2",1836).attr("stroke",P.line).attr("stroke-width",1.2);
+ T(svg,72,1870,`${WD.n} / 195 CUISINES  ·  ${WD.pct}% OF THE WORLD  ·  TOP: ${WD.top.toUpperCase()}`,{f:MONO,w:500,s:14,ls:2,c:P.muted});
+ T(svg,1008,1870,"BON APPÉTIT",{f:MONO,w:600,s:14,ls:2,c:P.amber,a:"end"});}
+function v8(){bomb(BOMB.light);}
+function v9(){bomb(BOMB.dark);}
+
+/* ---------- sticker sheet (#v=997, review only) ---------- */
+function vSheet(){bg("#f3efe8");const Fl=stickerFilter(5);const all=[...window.FOOD_STICKERS.slice().sort(),"Kazakhstan","Uruguay","Samoa","Senegal","Sao Tome"];
+ const pg=+(location.hash.match(/pg=(\d)/)||[0,0])[1],per=50,list=all.slice(pg*per,pg*per+per);
+ T(svg,540,80,`FOOD STICKERS · ${pg+1}`,{f:DISP,w:800,s:40,c:"#1f1a17",a:"middle"});
+ list.forEach((n,i)=>{const c=i%5,r=Math.floor(i/5),x=108+c*216,y=180+r*172;drawSticker(svg,"c:"+n,x,y,1,0,Fl);fitT(T(svg,x,y+70,`${n} · ${((window.DISHES||{})[n]||["plate"])[0]}`,{f:SANS,w:600,s:14,c:"#7a6e64",a:"middle"}),200,14);});}
+
+const FN={1:v1,2:v2,3:v3,4:v4,5:v5,6:v6,7:v7,8:v8,9:v9,997:vSheet};
+const PRE=["400 20px \"Instrument Serif\"","italic 400 20px \"Instrument Serif\"","400 20px Geist","500 20px Geist","600 20px Geist","700 20px Geist","400 20px \"Geist Mono\"","500 20px \"Geist Mono\"","600 20px \"Geist Mono\"","600 20px \"Bricolage Grotesque\"","700 20px \"Bricolage Grotesque\"","800 20px \"Bricolage Grotesque\"","500 20px \"Bodoni Moda\"","700 20px \"Bodoni Moda\"","italic 500 20px \"Bodoni Moda\""];
+
+/* ---------- in-browser PNG export (used by the maker page) ---------- */
+async function inlineFontsCSS(){let out="";const toData=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b);});
+ for(const l of document.querySelectorAll('link[rel=stylesheet]')){const css=await (await fetch(l.href)).text();
+  const blocks=css.split(/(?=\/\*[^*]*\*\/\s*@font-face)/).filter(b=>/\/\*\s*latin\s*\*\//.test(b)||!/\/\*/.test(b));
+  for(let b of blocks){const urls=[...new Set([...b.matchAll(/url\((https:[^)]+)\)/g)].map(m=>m[1]))];for(const u of urls){b=b.split(u).join(await toData(await (await fetch(u)).blob()));}out+=b.replace(/\/\*[^*]*\*\//g,"");}}
+ return out;}
+let _fontCSS=null;
+window.exportPNG=async function(scale=1){
+ _fontCSS=_fontCSS||await inlineFontsCSS();
+ const clone=document.getElementById("s").cloneNode(true);clone.setAttribute("xmlns","http://www.w3.org/2000/svg");
+ const st=document.createElementNS("http://www.w3.org/2000/svg","style");st.textContent=_fontCSS;clone.insertBefore(st,clone.firstChild);
+ const xml=new XMLSerializer().serializeToString(clone);
+ const img=new Image();img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(xml);await img.decode();await new Promise(r=>setTimeout(r,300));
+ const c=document.createElement("canvas");c.width=1080*scale;c.height=1920*scale;const ctx=c.getContext("2d");ctx.drawImage(img,0,0,c.width,c.height);
+ return c.toDataURL("image/png");};
+window.addEventListener("message",async e=>{if(!e.data||e.data.type!=="export")return;
+ try{const url=await window.exportPNG();e.source.postMessage({type:"png",url,id:e.data.id},"*");}catch(err){e.source.postMessage({type:"png",error:String(err),id:e.data.id},"*");}});
+
+const FEATURED=[[1,"food-atlas"],[2,"food-atlas-night"],[3,"food-wrapped"],[4,"taste-issue"],[5,"physician"],[6,"ceo"],[7,"doctor"],[8,"sticker-bomb"],[9,"sticker-bomb-night"]];
+if(!/[#&]v=\d+/.test(location.hash)){
+ document.documentElement.style.cssText="width:auto;height:auto;overflow:auto";document.body.style.cssText="margin:0;width:auto;height:auto;overflow:auto;background:#f3efe8;font-family:Geist,system-ui,sans-serif;padding:32px";
+ document.getElementById("s").remove();
+ const h=document.createElement("div");h.innerHTML=`<h1 style="font:400 44px 'Instrument Serif',serif;margin:0 0 6px">World Food Map — gallery</h1><p style="margin:0 0 24px;color:#7a6e64">Edit <code>my-food.js</code>, refresh, then click a design to open it full size (1080×1920). Use <code>scripts/render.sh</code> to export PNGs.</p>`;document.body.appendChild(h);
+ const g=document.createElement("div");g.style.cssText="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:20px";document.body.appendChild(g);
+ FEATURED.forEach(([v,n])=>{const a=document.createElement("a");a.href="#v="+v;a.onclick=()=>setTimeout(()=>location.reload(),0);a.style.cssText="text-decoration:none;color:#1f1a17;font:500 14px Geist,system-ui";
+  a.innerHTML=`<div style="width:216px;height:384px;overflow:hidden;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.12);background:#fff"><iframe src="index.html#v=${v}" style="width:1080px;height:1920px;border:0;transform:scale(.2);transform-origin:0 0;pointer-events:none" loading="lazy"></iframe></div><div style="margin-top:8px">${v} · ${n}</div>`;g.appendChild(a);});
+}else Promise.all(PRE.map(f=>document.fonts.load(f).catch(()=>null))).then(()=>document.fonts.ready).then(()=>{(FN[V]||v1)();window.__drawn=true;try{parent.postMessage({type:"drawn"},"*");}catch(e){}});
+</script></body></html>
